@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db, usersTable, followsTable, storiesTable, storyViewsTable, storyReactionsTable } from "@workspace/db";
+import { storyHighlightsTable, highlightStoriesTable } from "@workspace/db";
 import { eq, and, sql, inArray, gt, desc } from "drizzle-orm";
-import { requireAuth, optionalAuth, type AuthRequest } from "../lib/auth";
+import { requireAuth, type AuthRequest } from "../lib/auth";
 import { CreateStoryBody, UploadStoryMediaBody, ReactToStoryBody } from "@workspace/api-zod";
 import { uploadBase64 } from "../lib/cloudinary";
 import { buildUserSummary } from "./users";
@@ -27,6 +28,11 @@ async function buildStory(story: typeof storiesTable.$inferSelect, meId?: number
     author: await buildUserSummary(author, meId),
     expiresAt: story.expiresAt.toISOString(),
     createdAt: story.createdAt.toISOString(),
+    caption: story.caption ?? null,
+    textColor: story.textColor ?? null,
+    musicTrack: story.musicTrack ?? null,
+    musicUrl: story.musicUrl ?? null,
+    musicArtist: story.musicArtist ?? null,
   };
 }
 
@@ -60,6 +66,16 @@ router.get("/stories/feed", requireAuth, async (req: AuthRequest, res): Promise<
   res.json(result);
 });
 
+// GET /stories/mine
+router.get("/stories/mine", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const now = new Date();
+  const stories = await db.select().from(storiesTable)
+    .where(and(eq(storiesTable.authorId, req.userId!), gt(storiesTable.expiresAt, now)))
+    .orderBy(desc(storiesTable.createdAt));
+  const built = await Promise.all(stories.map(s => buildStory(s, req.userId)));
+  res.json(built);
+});
+
 // POST /stories
 router.post("/stories", requireAuth, async (req: AuthRequest, res): Promise<void> => {
   const parsed = CreateStoryBody.safeParse(req.body);
@@ -69,6 +85,11 @@ router.post("/stories", requireAuth, async (req: AuthRequest, res): Promise<void
     authorId: req.userId!,
     mediaUrl: parsed.data.mediaUrl,
     mediaType: parsed.data.mediaType,
+    caption: parsed.data.caption ?? null,
+    textColor: parsed.data.textColor ?? null,
+    musicTrack: parsed.data.musicTrack ?? null,
+    musicUrl: parsed.data.musicUrl ?? null,
+    musicArtist: parsed.data.musicArtist ?? null,
     expiresAt: expiresAt24h(),
   }).returning();
 
@@ -90,10 +111,19 @@ router.post("/stories/upload", requireAuth, async (req: AuthRequest, res): Promi
   }
 });
 
+// DELETE /stories/:storyId
+router.delete("/stories/:storyId", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const storyId = parseInt(req.params.storyId as string, 10);
+  const [story] = await db.select().from(storiesTable).where(eq(storiesTable.id, storyId)).limit(1);
+  if (!story) { res.status(404).json({ error: "Story not found" }); return; }
+  if (story.authorId !== req.userId) { res.status(403).json({ error: "Forbidden" }); return; }
+  await db.delete(storiesTable).where(eq(storiesTable.id, storyId));
+  res.json({ ok: true });
+});
+
 // POST /stories/:storyId/view
 router.post("/stories/:storyId/view", requireAuth, async (req: AuthRequest, res): Promise<void> => {
-  const raw = Array.isArray(req.params.storyId) ? req.params.storyId[0] : req.params.storyId;
-  const storyId = parseInt(raw, 10);
+  const storyId = parseInt(req.params.storyId as string, 10);
   const existing = await db.select().from(storyViewsTable).where(and(eq(storyViewsTable.storyId, storyId), eq(storyViewsTable.userId, req.userId!))).limit(1);
   if (!existing.length) {
     await db.insert(storyViewsTable).values({ storyId, userId: req.userId! });
@@ -103,11 +133,11 @@ router.post("/stories/:storyId/view", requireAuth, async (req: AuthRequest, res)
 
 // GET /stories/:storyId/viewers
 router.get("/stories/:storyId/viewers", requireAuth, async (req: AuthRequest, res): Promise<void> => {
-  const raw = Array.isArray(req.params.storyId) ? req.params.storyId[0] : req.params.storyId;
-  const storyId = parseInt(raw, 10);
-  const views = await db.select({ userId: storyViewsTable.userId }).from(storyViewsTable).where(eq(storyViewsTable.storyId, storyId));
+  const storyId = parseInt(req.params.storyId as string, 10);
+  const views = await db.select({ userId: storyViewsTable.userId })
+    .from(storyViewsTable).where(eq(storyViewsTable.storyId, storyId))
+    .orderBy(desc(storyViewsTable.viewedAt));
   if (!views.length) { res.json([]); return; }
-
   const users = await db.select().from(usersTable).where(inArray(usersTable.id, views.map(v => v.userId)));
   const result = await Promise.all(users.map(u => buildUserSummary(u, req.userId)));
   res.json(result);
@@ -115,13 +145,79 @@ router.get("/stories/:storyId/viewers", requireAuth, async (req: AuthRequest, re
 
 // POST /stories/:storyId/react
 router.post("/stories/:storyId/react", requireAuth, async (req: AuthRequest, res): Promise<void> => {
-  const raw = Array.isArray(req.params.storyId) ? req.params.storyId[0] : req.params.storyId;
-  const storyId = parseInt(raw, 10);
+  const storyId = parseInt(req.params.storyId as string, 10);
   const parsed = ReactToStoryBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
-
   await db.insert(storyReactionsTable).values({ storyId, userId: req.userId!, emoji: parsed.data.emoji });
   res.json({ ok: true });
 });
+
+// ─── Highlights ────────────────────────────────────────────────────────────
+
+router.post("/stories/highlights", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const { name, coverUrl, storyIds } = req.body as { name?: string; coverUrl?: string; storyIds?: number[] };
+  if (!name?.trim()) { res.status(400).json({ error: "Name required" }); return; }
+
+  const [highlight] = await db.insert(storyHighlightsTable).values({
+    userId: req.userId!,
+    name: name.trim(),
+    coverUrl: coverUrl ?? null,
+  }).returning();
+
+  if (storyIds?.length) {
+    await db.insert(highlightStoriesTable).values(storyIds.map(storyId => ({ highlightId: highlight.id, storyId })));
+  }
+
+  const stories = await getHighlightStories(highlight.id, req.userId);
+  res.status(201).json({ ...highlight, createdAt: highlight.createdAt.toISOString(), stories });
+});
+
+router.get("/stories/highlights/user/:username", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const username = req.params.username as string;
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+
+  const highlights = await db.select().from(storyHighlightsTable)
+    .where(eq(storyHighlightsTable.userId, user.id))
+    .orderBy(desc(storyHighlightsTable.createdAt));
+
+  const result = await Promise.all(highlights.map(async (h) => ({
+    ...h,
+    createdAt: h.createdAt.toISOString(),
+    stories: await getHighlightStories(h.id, req.userId),
+  })));
+
+  res.json(result);
+});
+
+router.delete("/stories/highlights/:id", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const id = parseInt(req.params.id as string, 10);
+  const [highlight] = await db.select().from(storyHighlightsTable).where(eq(storyHighlightsTable.id, id)).limit(1);
+  if (!highlight) { res.status(404).json({ error: "Highlight not found" }); return; }
+  if (highlight.userId !== req.userId) { res.status(403).json({ error: "Forbidden" }); return; }
+  await db.delete(storyHighlightsTable).where(eq(storyHighlightsTable.id, id));
+  res.json({ ok: true });
+});
+
+router.post("/stories/highlights/:id/stories", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const highlightId = parseInt(req.params.id as string, 10);
+  const { storyId } = req.body as { storyId?: number };
+  if (!storyId) { res.status(400).json({ error: "storyId required" }); return; }
+
+  const [highlight] = await db.select().from(storyHighlightsTable).where(eq(storyHighlightsTable.id, highlightId)).limit(1);
+  if (!highlight) { res.status(404).json({ error: "Highlight not found" }); return; }
+  if (highlight.userId !== req.userId) { res.status(403).json({ error: "Forbidden" }); return; }
+
+  await db.insert(highlightStoriesTable).values({ highlightId, storyId });
+  res.json({ ok: true });
+});
+
+async function getHighlightStories(highlightId: number, meId?: number) {
+  const rows = await db.select({ storyId: highlightStoriesTable.storyId })
+    .from(highlightStoriesTable).where(eq(highlightStoriesTable.highlightId, highlightId));
+  if (!rows.length) return [];
+  const stories = await db.select().from(storiesTable).where(inArray(storiesTable.id, rows.map(r => r.storyId)));
+  return Promise.all(stories.map(s => buildStory(s, meId)));
+}
 
 export default router;

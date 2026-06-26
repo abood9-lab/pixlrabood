@@ -156,6 +156,32 @@ export interface Story {
   author: UserSummary;
   expiresAt: string;
   createdAt: string;
+  /** @nullable */
+  caption?: string | null;
+  /** @nullable */
+  textColor?: string | null;
+  /** @nullable */
+  musicTrack?: string | null;
+  /** @nullable */
+  musicUrl?: string | null;
+  /** @nullable */
+  musicArtist?: string | null;
+}
+
+export interface StoryHighlight {
+  id: number;
+  name: string;
+  /** @nullable */
+  coverUrl?: string | null;
+  stories: Story[];
+  createdAt: string;
+}
+
+export interface CreateHighlightBody {
+  name: string;
+  /** @nullable */
+  coverUrl?: string | null;
+  storyIds?: number[];
 }
 
 export interface UserStories {
@@ -175,6 +201,16 @@ export const CreateStoryBodyMediaType = {
 export interface CreateStoryBody {
   mediaUrl: string;
   mediaType: CreateStoryBodyMediaType;
+  /** @nullable */
+  caption?: string | null;
+  /** @nullable */
+  textColor?: string | null;
+  /** @nullable */
+  musicTrack?: string | null;
+  /** @nullable */
+  musicUrl?: string | null;
+  /** @nullable */
+  musicArtist?: string | null;
 }
 
 export interface StoryReactionBody {

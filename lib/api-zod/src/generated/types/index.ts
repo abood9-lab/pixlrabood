@@ -40,6 +40,8 @@ export * from './searchUsersParams';
 export * from './sendMessageBody';
 export * from './sendMessageBodyMediaType';
 export * from './story';
+export * from './storyHighlight';
+export * from './createHighlightBody';
 export * from './storyMediaType';
 export * from './storyReactionBody';
 export * from './successResponse';

@@ -601,8 +601,26 @@ export const GetStoriesFeedResponse = zod.array(GetStoriesFeedResponseItem)
  */
 export const CreateStoryBody = zod.object({
   "mediaUrl": zod.string(),
-  "mediaType": zod.enum(['image', 'video'])
+  "mediaType": zod.enum(['image', 'video']),
+  "caption": zod.string().nullish(),
+  "textColor": zod.string().nullish(),
+  "musicTrack": zod.string().nullish(),
+  "musicUrl": zod.string().nullish(),
+  "musicArtist": zod.string().nullish()
 })
+
+export const DeleteStoryParams = zod.object({
+  "storyId": zod.coerce.number()
+})
+export const DeleteStoryResponse = zod.unknown()
+
+export const CreateHighlightBody = zod.object({
+  "name": zod.string(),
+  "coverUrl": zod.string().nullish(),
+  "storyIds": zod.array(zod.number()).optional()
+})
+export const CreateHighlightResponse = zod.unknown()
+export const GetUserHighlightsResponse = zod.unknown()
 
 export const CreateStoryResponse = zod.object({
   "id": zod.number(),

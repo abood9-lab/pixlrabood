@@ -3505,3 +3505,153 @@ export function useSearchUsers<TData = Awaited<ReturnType<typeof searchUsers>>, 
 
 
 
+
+// ─── Delete Story ──────────────────────────────────────────────────────────
+
+export const getDeleteStoryUrl = (storyId: number) => `/api/stories/${storyId}`;
+
+export const deleteStory = async (storyId: number, options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getDeleteStoryUrl(storyId), { ...options, method: 'DELETE' });
+};
+
+export const getDeleteStoryMutationOptions = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteStory>>, TError, { storyId: number }, TContext> }
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStory>>, TError, { storyId: number }, TContext> => {
+  const mutationKey = ['deleteStory'];
+  const { mutation: mutationOptions } = options ?? {};
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStory>>, { storyId: number }> = ({ storyId }) => deleteStory(storyId);
+  return { mutationFn, mutationKey, ...mutationOptions };
+};
+
+export const useDeleteStory = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteStory>>, TError, { storyId: number }, TContext> }
+): UseMutationResult<Awaited<ReturnType<typeof deleteStory>>, TError, { storyId: number }, TContext> => {
+  return useMutation(getDeleteStoryMutationOptions(options));
+};
+
+// ─── Get My Stories ────────────────────────────────────────────────────────
+
+export const getGetMyStoriesUrl = () => `/api/stories/mine`;
+
+export const getMyStories = async (options?: RequestInit): Promise<import('./api.schemas').Story[]> => {
+  return customFetch<import('./api.schemas').Story[]>(getGetMyStoriesUrl(), { ...options, method: 'GET' });
+};
+
+export const getGetMyStoriesQueryKey = () => ['/api/stories/mine'] as const;
+
+export const getGetMyStoriesQueryOptions = <TData = Awaited<ReturnType<typeof getMyStories>>, TError = ErrorType<unknown>>(
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getMyStories>>, TError, TData> }
+): UseQueryOptions<Awaited<ReturnType<typeof getMyStories>>, TError, TData> & { queryKey: QueryKey } => {
+  const { query: queryOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetMyStoriesQueryKey();
+  const queryFn = () => getMyStories();
+  return { queryKey, queryFn, ...queryOptions };
+};
+
+export const useGetMyStories = <TData = Awaited<ReturnType<typeof getMyStories>>, TError = ErrorType<unknown>>(
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getMyStories>>, TError, TData> }
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const queryOptions = getGetMyStoriesQueryOptions(options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return withQueryKey(query, queryOptions.queryKey);
+};
+
+// ─── Story Highlights ──────────────────────────────────────────────────────
+
+export const getCreateHighlightUrl = () => `/api/stories/highlights`;
+
+export const createHighlight = async (data: import('./api.schemas').CreateHighlightBody, options?: RequestInit): Promise<import('./api.schemas').StoryHighlight> => {
+  return customFetch<import('./api.schemas').StoryHighlight>(getCreateHighlightUrl(), {
+    ...options, method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(data),
+  });
+};
+
+export const getCreateHighlightMutationOptions = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHighlight>>, TError, { data: import('./api.schemas').CreateHighlightBody }, TContext> }
+): UseMutationOptions<Awaited<ReturnType<typeof createHighlight>>, TError, { data: import('./api.schemas').CreateHighlightBody }, TContext> => {
+  const mutationKey = ['createHighlight'];
+  const { mutation: mutationOptions } = options ?? {};
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof createHighlight>>, { data: import('./api.schemas').CreateHighlightBody }> = ({ data }) => createHighlight(data);
+  return { mutationFn, mutationKey, ...mutationOptions };
+};
+
+export const useCreateHighlight = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHighlight>>, TError, { data: import('./api.schemas').CreateHighlightBody }, TContext> }
+): UseMutationResult<Awaited<ReturnType<typeof createHighlight>>, TError, { data: import('./api.schemas').CreateHighlightBody }, TContext> => {
+  return useMutation(getCreateHighlightMutationOptions(options));
+};
+
+export const getGetUserHighlightsUrl = (username: string) => `/api/stories/highlights/user/${username}`;
+
+export const getUserHighlights = async (username: string, options?: RequestInit): Promise<import('./api.schemas').StoryHighlight[]> => {
+  return customFetch<import('./api.schemas').StoryHighlight[]>(getGetUserHighlightsUrl(username), { ...options, method: 'GET' });
+};
+
+export const getGetUserHighlightsQueryKey = (username: string) => [`/api/stories/highlights/user/${username}`] as const;
+
+export const getGetUserHighlightsQueryOptions = <TData = Awaited<ReturnType<typeof getUserHighlights>>, TError = ErrorType<unknown>>(
+  username: string,
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getUserHighlights>>, TError, TData> }
+): UseQueryOptions<Awaited<ReturnType<typeof getUserHighlights>>, TError, TData> & { queryKey: QueryKey } => {
+  const { query: queryOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetUserHighlightsQueryKey(username);
+  const queryFn = () => getUserHighlights(username);
+  return { queryKey, queryFn, enabled: !!username, ...queryOptions };
+};
+
+export const useGetUserHighlights = <TData = Awaited<ReturnType<typeof getUserHighlights>>, TError = ErrorType<unknown>>(
+  username: string,
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getUserHighlights>>, TError, TData> }
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const queryOptions = getGetUserHighlightsQueryOptions(username, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return withQueryKey(query, queryOptions.queryKey);
+};
+
+export const getDeleteHighlightUrl = (id: number) => `/api/stories/highlights/${id}`;
+
+export const deleteHighlight = async (id: number, options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getDeleteHighlightUrl(id), { ...options, method: 'DELETE' });
+};
+
+export const getDeleteHighlightMutationOptions = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteHighlight>>, TError, { id: number }, TContext> }
+): UseMutationOptions<Awaited<ReturnType<typeof deleteHighlight>>, TError, { id: number }, TContext> => {
+  const mutationKey = ['deleteHighlight'];
+  const { mutation: mutationOptions } = options ?? {};
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteHighlight>>, { id: number }> = ({ id }) => deleteHighlight(id);
+  return { mutationFn, mutationKey, ...mutationOptions };
+};
+
+export const useDeleteHighlight = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteHighlight>>, TError, { id: number }, TContext> }
+): UseMutationResult<Awaited<ReturnType<typeof deleteHighlight>>, TError, { id: number }, TContext> => {
+  return useMutation(getDeleteHighlightMutationOptions(options));
+};
+
+export const getAddStoryToHighlightUrl = (highlightId: number) => `/api/stories/highlights/${highlightId}/stories`;
+
+export const addStoryToHighlight = async (highlightId: number, storyId: number, options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getAddStoryToHighlightUrl(highlightId), {
+    ...options, method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify({ storyId }),
+  });
+};
+
+export const getAddStoryToHighlightMutationOptions = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof addStoryToHighlight>>, TError, { highlightId: number; storyId: number }, TContext> }
+): UseMutationOptions<Awaited<ReturnType<typeof addStoryToHighlight>>, TError, { highlightId: number; storyId: number }, TContext> => {
+  const mutationKey = ['addStoryToHighlight'];
+  const { mutation: mutationOptions } = options ?? {};
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addStoryToHighlight>>, { highlightId: number; storyId: number }> = ({ highlightId, storyId }) => addStoryToHighlight(highlightId, storyId);
+  return { mutationFn, mutationKey, ...mutationOptions };
+};
+
+export const useAddStoryToHighlight = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof addStoryToHighlight>>, TError, { highlightId: number; storyId: number }, TContext> }
+): UseMutationResult<Awaited<ReturnType<typeof addStoryToHighlight>>, TError, { highlightId: number; storyId: number }, TContext> => {
+  return useMutation(getAddStoryToHighlightMutationOptions(options));
+};

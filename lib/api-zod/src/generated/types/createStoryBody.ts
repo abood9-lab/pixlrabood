@@ -10,4 +10,9 @@ import type { CreateStoryBodyMediaType } from './createStoryBodyMediaType';
 export interface CreateStoryBody {
   mediaUrl: string;
   mediaType: CreateStoryBodyMediaType;
+  caption?: string | null;
+  textColor?: string | null;
+  musicTrack?: string | null;
+  musicUrl?: string | null;
+  musicArtist?: string | null;
 }

@@ -17,4 +17,9 @@ export interface Story {
   author: UserSummary;
   expiresAt: string;
   createdAt: string;
+  caption?: string | null;
+  textColor?: string | null;
+  musicTrack?: string | null;
+  musicUrl?: string | null;
+  musicArtist?: string | null;
 }
